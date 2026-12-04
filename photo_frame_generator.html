@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Photo Frame Studio</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+
+  <style>
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+    .dark input[type="range"]::-webkit-slider-runnable-track {
+      background: #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #4f46e5;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .checkerboard {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    .dark .checkerboard {
+      background-color: #0f172a;
+      background-image:
+        linear-gradient(45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1e293b 75%),
+        linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+    }
+
+    #previewCanvas {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+          <i data-lucide="frame" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span id="brandName" class="font-display font-bold text-lg tracking-tight">FrameCraft</span>
+          <span id="eventBadge" class="hidden sm:inline-block ml-2 text-xs font-medium px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
+            Program Frame
+          </span>
+        </div>
+      </div>
+
+      <button id="themeToggle" type="button" aria-label="Toggle Dark Mode" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+        <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+        <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+    <!-- Program Title & Summary Header -->
+    <div class="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
+      <h1 id="heroTitle" class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2.5">
+        Create Your Event Photo
+      </h1>
+      <p id="heroSummary" class="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+        Upload your photo, adjust position and zoom, and download a ready-to-share photo.
+      </p>
+    </div>
+
+    <!-- Two-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- LEFT COLUMN: Canvas Preview & Controls -->
+      <div class="lg:col-span-7 flex flex-col items-center">
+        <div class="w-full max-w-[480px] bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-none border border-slate-200/80 dark:border-slate-800">
+
+          <!-- Canvas Wrapper -->
+          <div id="canvasContainer" class="relative w-full aspect-square rounded-2xl overflow-hidden checkerboard border-2 border-dashed border-slate-300 dark:border-slate-700 select-none">
+            <canvas id="previewCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- Empty State Overlay -->
+            <div id="emptyOverlay" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center transition-opacity duration-200">
+              <div class="w-16 h-16 rounded-2xl bg-white/95 dark:bg-slate-800/95 text-indigo-600 flex items-center justify-center shadow-lg mb-3">
+                <i data-lucide="image-plus" class="w-8 h-8"></i>
+              </div>
+              <p class="text-white font-semibold text-base sm:text-lg drop-shadow">
+                Drop your photo here or click Upload
+              </p>
+              <p class="text-white/80 text-xs sm:text-sm mt-1 max-w-xs">
+                Supports JPG, PNG, WebP. Processed locally in your browser.
+              </p>
+              <button type="button" onclick="document.getElementById('photoInput').click()" class="mt-4 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition transform active:scale-95">
+                Choose Photo
+              </button>
+            </div>
+
+            <!-- Drag Hint -->
+            <div id="dragHint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/70 text-white text-xs font-medium backdrop-blur-md pointer-events-none flex items-center gap-1.5 opacity-90">
+              <i data-lucide="move" class="w-3.5 h-3.5"></i>
+              <span>Drag photo to reposition</span>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="mt-5 space-y-4">
+            <div class="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+              <!-- Zoom -->
+              <div class="flex items-center gap-3">
+                <i data-lucide="zoom-out" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                <input id="zoomSlider" type="range" min="0.2" max="3" step="0.01" value="1" disabled class="w-full disabled:opacity-40" />
+                <i data-lucide="zoom-in" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                <span id="zoomValue" class="text-xs font-mono font-semibold w-11 text-right text-slate-600 dark:text-slate-300">100%</span>
+              </div>
+
+              <!-- Rotate, Reset & Upload -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+                <div class="flex items-center gap-1.5">
+                  <button id="rotateLeftBtn" type="button" disabled title="Rotate Left 90°" class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 transition">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                  </button>
+                  <button id="rotateRightBtn" type="button" disabled title="Rotate Right 90°" class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 transition">
+                    <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                  </button>
+                  <button id="resetPosBtn" type="button" disabled class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 transition">
+                    Center & Reset
+                  </button>
+                </div>
+
+                <label for="photoInput" class="cursor-pointer px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span id="uploadBtnLabel">Upload Photo</span>
+                </label>
+                <input id="photoInput" type="file" accept="image/*" class="hidden" />
+              </div>
+            </div>
+
+            <!-- Optional Name / Tag on Photo -->
+            <div id="optionalTagSection" class="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70">
+              <label for="photoTagInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                Optional Name or Summary Line on Photo
+              </label>
+              <input
+                id="photoTagInput"
+                type="text"
+                maxlength="60"
+                placeholder="e.g. Your Name • Session / Role (optional)"
+                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <!-- Download Button -->
+            <button id="downloadBtn" type="button" disabled class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:from-slate-300 disabled:to-slate-300 dark:disabled:from-slate-800 dark:disabled:to-slate-800 disabled:text-slate-500 text-white font-display font-bold text-base shadow-lg shadow-indigo-600/25 disabled:shadow-none flex items-center justify-center gap-2.5 transition transform active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed">
+              <i data-lucide="download" class="w-5 h-5"></i>
+              <span>Download Framed Photo (HD)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Frame Selector & Program Summary / Caption -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- Frame Selection -->
+        <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-3xl shadow-sm border border-slate-200/80 dark:border-slate-800">
+          <div class="mb-4">
+            <h2 class="font-display font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">1</span>
+              Select Frame
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Choose from frames configured for this program</p>
+          </div>
+
+          <div id="frameGrid" class="grid grid-cols-2 gap-3">
+            <!-- Populated automatically from EVENT_CONFIG.frames -->
+          </div>
+        </div>
+
+        <!-- Program Summary & Shareable Caption -->
+        <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-3xl shadow-sm border border-slate-200/80 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">2</span>
+              Program Summary & Caption
+            </h2>
+            <span class="text-xs text-slate-400">Editable</span>
+          </div>
+
+          <textarea id="captionBox" rows="4" class="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none leading-relaxed"></textarea>
+
+          <button id="copyCaptionBtn" type="button" class="mt-3 w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-[0.99]">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>Copy Caption</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+    <p id="footerText">100% Client-Side Processing • Photos stay private in your browser.</p>
+  </footer>
+
+  <script>
+    /**
+     * =========================================================================
+     * ONLY EDIT THIS SECTION FOR ANY NEW TOUR / PROGRAM / EVENT!
+     * 1. Put your frame image inside the `./frames/` folder.
+     * 2. Update `src` (and `name` / `summary` / `defaultCaption`) below.
+     * 3. Leave `cutout: null` if your PNG already has a transparent center.
+     *    Set `cutout: { x, y, width, height, radius }` only if your image has
+     *    a solid/checkerboard box in the center that should be cleared.
+     * =========================================================================
+     */
+    const EVENT_CONFIG = {
+      brandName: 'FrameCraft',
+      badgeText: 'Rangamati Study Tour 2026',
+      pageTitle: 'Rangamati Study Tour 2026 — Photo Frame',
+      heroTitle: 'Rangamati Study Tour 2026 Profile Frame',
+      heroSummary: 'Department of Mathematics, Feni Government College — Upload your photo, adjust position and zoom, and download your 1080×1080px framed photo.',
+      filePrefix: 'rangamati-tour-2026',
+      allowOptionalNameTag: true,
+      defaultCaption:
+        'Heading to Rangamati with the Department of Mathematics, Feni Government College! Study Tour 2026 — Mathematics Beyond the Classroom. #RangamatiTour #DeptOfMathematics #FeniGovtCollege',
+      frames: [
+        {
+          id: 'frame-1',
+          name: 'Rangamati Frame 1',
+          src: './frames/Gemini_Generated_Image_yxj6z8yxj6z8yxj6 (2).jpeg',
+          cutout: null,
+        },
+        {
+          id: 'frame-2',
+          name: 'Rangamati Frame 2',
+          src: './frames/anik.jpg',
+          cutout: null,
+        },
+      ],
+    };
+
+    // Apply Event Config to UI
+    document.title = EVENT_CONFIG.pageTitle;
+    document.getElementById('brandName').textContent = EVENT_CONFIG.brandName;
+    document.getElementById('eventBadge').textContent = EVENT_CONFIG.badgeText;
+    document.getElementById('heroTitle').textContent = EVENT_CONFIG.heroTitle;
+    document.getElementById('heroSummary').textContent = EVENT_CONFIG.heroSummary;
+    document.getElementById('captionBox').value = EVENT_CONFIG.defaultCaption;
+    if (!EVENT_CONFIG.allowOptionalNameTag) {
+      document.getElementById('optionalTagSection').classList.add('hidden');
+    }
+
+    lucide.createIcons();
+
+    const OUTPUT_SIZE = 1080;
+
+    const state = {
+      selectedFrameId: EVENT_CONFIG.frames[0]?.id || '',
+      frameImage: null,
+      userImage: null,
+      posX: 0,
+      posY: 0,
+      scale: 1,
+      baseScale: 1,
+      rotation: 0,
+      customTag: '',
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+    };
+
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+    const emptyOverlay = document.getElementById('emptyOverlay');
+    const dragHint = document.getElementById('dragHint');
+    const photoInput = document.getElementById('photoInput');
+    const photoTagInput = document.getElementById('photoTagInput');
+    const zoomSlider = document.getElementById('zoomSlider');
+    const zoomValue = document.getElementById('zoomValue');
+    const rotateLeftBtn = document.getElementById('rotateLeftBtn');
+    const rotateRightBtn = document.getElementById('rotateRightBtn');
+    const resetPosBtn = document.getElementById('resetPosBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const uploadBtnLabel = document.getElementById('uploadBtnLabel');
+    const frameGrid = document.getElementById('frameGrid');
+    const canvasContainer = document.getElementById('canvasContainer');
+
+    canvas.width = OUTPUT_SIZE;
+    canvas.height = OUTPUT_SIZE;
+
+    function prepareFrameImage(rawImg, cutout) {
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = OUTPUT_SIZE;
+      offCanvas.height = OUTPUT_SIZE;
+      const offCtx = offCanvas.getContext('2d');
+
+      offCtx.drawImage(rawImg, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+
+      if (cutout) {
+        const { x, y, width, height, radius = 0 } = cutout;
+        offCtx.save();
+        offCtx.globalCompositeOperation = 'destination-out';
+        offCtx.beginPath();
+        if (typeof offCtx.roundRect === 'function' && radius > 0) {
+          offCtx.roundRect(x, y, width, height, radius);
+        } else {
+          offCtx.rect(x, y, width, height);
+        }
+        offCtx.fill();
+        offCtx.restore();
+      }
+
+      const processedImg = new Image();
+      processedImg.src = offCanvas.toDataURL('image/png');
+      return processedImg;
+    }
+
+    function drawOptionalTag() {
+      const tag = state.customTag.trim();
+      if (!tag) return;
+
+      ctx.save();
+      ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
+      const textWidth = ctx.measureText(tag).width;
+      const pillWidth = Math.min(OUTPUT_SIZE - 120, textWidth + 56);
+      const pillHeight = 54;
+      const x = (OUTPUT_SIZE - pillWidth) / 2;
+      const y = OUTPUT_SIZE - 195;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, pillWidth, pillHeight, 27);
+      } else {
+        ctx.rect(x, y, pillWidth, pillHeight);
+      }
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, OUTPUT_SIZE / 2, y + pillHeight / 2 + 1, pillWidth - 32);
+      ctx.restore();
+    }
+
+    function renderCanvas() {
+      ctx.clearRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+
+      if (state.userImage) {
+        ctx.save();
+        ctx.translate(OUTPUT_SIZE / 2 + state.posX, OUTPUT_SIZE / 2 + state.posY);
+        ctx.rotate((state.rotation * Math.PI) / 180);
+        const effectiveScale = state.baseScale * state.scale;
+        ctx.scale(effectiveScale, effectiveScale);
+
+        ctx.drawImage(
+          state.userImage,
+          -state.userImage.width / 2,
+          -state.userImage.height / 2
+        );
+        ctx.restore();
+      }
+
+      if (state.frameImage && state.frameImage.complete && state.frameImage.naturalWidth > 0) {
+        ctx.drawImage(state.frameImage, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+      }
+
+      if (EVENT_CONFIG.allowOptionalNameTag) {
+        drawOptionalTag();
+      }
+    }
+
+    function renderFrameThumbnails() {
+      frameGrid.innerHTML = '';
+      EVENT_CONFIG.frames.forEach((frame) => {
+        const isSelected = frame.id === state.selectedFrameId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `group relative flex flex-col items-center p-2 rounded-2xl border-2 transition-all text-left ${
+          isSelected
+            ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-sm'
+            : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30'
+        }`;
+
+        btn.innerHTML = `
+          <div class="w-full aspect-square rounded-xl overflow-hidden checkerboard border border-slate-200/70 dark:border-slate-700/70 relative">
+            <img src="${frame.src}" alt="${frame.name}" class="w-full h-full object-contain transition-transform duration-200 group-hover:scale-105" />
+            ${
+              isSelected
+                ? `<div class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                   </div>`
+                : ''
+            }
+          </div>
+          <span class="mt-2 text-xs font-semibold truncate w-full text-center ${
+            isSelected ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-700 dark:text-slate-300'
+          }">${frame.name}</span>
+        `;
+
+        btn.addEventListener('click', () => selectFrame(frame.id));
+        frameGrid.appendChild(btn);
+      });
+    }
+
+    function selectFrame(frameId) {
+      const found = EVENT_CONFIG.frames.find((f) => f.id === frameId);
+      if (!found) return;
+
+      state.selectedFrameId = found.id;
+      renderFrameThumbnails();
+
+      const rawImg = new Image();
+      rawImg.onload = () => {
+        const prepared = prepareFrameImage(rawImg, found.cutout);
+        state.frameImage = prepared;
+        if (prepared.complete) {
+          renderCanvas();
+        } else {
+          prepared.onload = () => renderCanvas();
+        }
+      };
+      rawImg.onerror = () => {
+        showToast(`Frame not found at ${found.src}`, 'error');
+      };
+      rawImg.src = found.src;
+    }
+
+    function loadUserPhoto(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a valid image file (JPG, PNG, WebP).', 'error');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          state.userImage = img;
+          state.baseScale = Math.max(OUTPUT_SIZE / img.width, OUTPUT_SIZE / img.height);
+          resetTransform();
+
+          emptyOverlay.classList.add('opacity-0', 'pointer-events-none');
+          dragHint.classList.remove('hidden');
+          zoomSlider.disabled = false;
+          rotateLeftBtn.disabled = false;
+          rotateRightBtn.disabled = false;
+          resetPosBtn.disabled = false;
+          downloadBtn.disabled = false;
+          uploadBtnLabel.textContent = 'Change Photo';
+
+          showToast('Photo loaded! Drag to adjust position.', 'success');
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    photoInput.addEventListener('change', (e) => {
+      if (e.target.files?.[0]) {
+        loadUserPhoto(e.target.files[0]);
+      }
+    });
+
+    photoTagInput.addEventListener('input', (e) => {
+      state.customTag = e.target.value;
+      renderCanvas();
+    });
+
+    ['dragenter', 'dragover'].forEach((evtName) => {
+      canvasContainer.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        canvasContainer.classList.add('border-indigo-500', 'ring-4', 'ring-indigo-500/20');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evtName) => {
+      canvasContainer.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        canvasContainer.classList.remove('border-indigo-500', 'ring-4', 'ring-indigo-500/20');
+      });
+    });
+
+    canvasContainer.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadUserPhoto(file);
+    });
+
+    function resetTransform() {
+      state.posX = 0;
+      state.posY = 0;
+      state.scale = 1;
+      state.rotation = 0;
+      zoomSlider.value = '1';
+      zoomValue.textContent = '100%';
+      renderCanvas();
+    }
+
+    zoomSlider.addEventListener('input', (e) => {
+      state.scale = parseFloat(e.target.value);
+      zoomValue.textContent = `${Math.round(state.scale * 100)}%`;
+      renderCanvas();
+    });
+
+    rotateLeftBtn.addEventListener('click', () => {
+      state.rotation = (state.rotation - 90) % 360;
+      renderCanvas();
+    });
+
+    rotateRightBtn.addEventListener('click', () => {
+      state.rotation = (state.rotation + 90) % 360;
+      renderCanvas();
+    });
+
+    resetPosBtn.addEventListener('click', () => {
+      resetTransform();
+      showToast('Position and zoom reset', 'info');
+    });
+
+    function getCanvasScaleFactor() {
+      const rect = canvas.getBoundingClientRect();
+      return OUTPUT_SIZE / rect.width;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!state.userImage) return;
+      state.isDragging = true;
+      canvas.setPointerCapture(e.pointerId);
+      const factor = getCanvasScaleFactor();
+      state.dragStartX = e.clientX * factor - state.posX;
+      state.dragStartY = e.clientY * factor - state.posY;
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.isDragging || !state.userImage) return;
+      const factor = getCanvasScaleFactor();
+      state.posX = e.clientX * factor - state.dragStartX;
+      state.posY = e.clientY * factor - state.dragStartY;
+      renderCanvas();
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (state.isDragging) {
+        state.isDragging = false;
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      if (!state.userImage) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.06 : -0.06;
+      const nextScale = Math.min(3, Math.max(0.2, state.scale + delta));
+      state.scale = nextScale;
+      zoomSlider.value = nextScale.toFixed(2);
+      zoomValue.textContent = `${Math.round(nextScale * 100)}%`;
+      renderCanvas();
+    }, { passive: false });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!state.userImage) return;
+
+      try {
+        renderCanvas();
+        const dataURL = canvas.toDataURL('image/png', 1.0);
+        const link = document.createElement('a');
+        link.download = `${EVENT_CONFIG.filePrefix}-${Date.now()}.png`;
+        link.href = dataURL;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        showToast('HD Photo downloaded!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not export image. Try another photo.', 'error');
+      }
+    });
+
+    document.getElementById('copyCaptionBtn').addEventListener('click', () => {
+      const captionBox = document.getElementById('captionBox');
+      captionBox.select();
+      captionBox.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('Caption copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Failed to copy text.', 'error');
+      }
+    });
+
+    const themeToggle = document.getElementById('themeToggle');
+    themeToggle.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white dark:bg-slate-700',
+      };
+
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    if (EVENT_CONFIG.frames.length > 0) {
+      selectFrame(EVENT_CONFIG.frames[0].id);
+    }
+  </script>
+</body>
+</html>
